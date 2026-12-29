@@ -1,76 +1,419 @@
-/* Mörkt läge */
-.dark-mode {
-    background-color: #181a1b !important;
-    color: #f1f1f1 !important;
+:root {
+    color-scheme: light;
+    --bg: #f3f1ec;
+    --surface: #fffefb;
+    --border: #e2ded4;
+    --text: #25302f;
+    --muted: #66706e;
+    --accent: #2f6f68;
+    --accent-text: #ffffff;
+    --good: #2e7d4f;
+    --good-bg: #dcefe2;
+    --bad: #b0413e;
+    --bad-bg: #f6e0de;
+    --shadow: 0 1px 2px rgb(30 40 38 / 6%), 0 8px 28px rgb(30 40 38 / 7%);
 }
 
-.dark-mode .bg-white {
-    background-color: #23272b !important;
-    color: #f1f1f1 !important;
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #131818;
+    --surface: #1d2424;
+    --border: #313b3a;
+    --text: #e8ecea;
+    --muted: #9ba6a4;
+    --accent: #79bfb4;
+    --accent-text: #0f1d1b;
+    --good: #83d3a2;
+    --good-bg: #1e3b2b;
+    --bad: #f09a95;
+    --bad-bg: #412624;
+    --shadow: 0 8px 28px rgb(0 0 0 / 30%);
 }
 
-.dark-mode .form-control {
-    background-color: #23272b;
-    color: #f1f1f1;
-    border-color: #444;
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
 }
 
-.dark-mode .btn-primary {
-    background-color: #375a7f;
-    border-color: #375a7f;
+[hidden] {
+    display: none !important;
 }
 
-.dark-mode .btn-success {
-    background-color: #00bc8c;
-    border-color: #00bc8c;
-}
-
-.dark-mode .btn-outline-secondary {
-    color: #f1f1f1;
-    border-color: #888;
-}
-
-.dark-mode #hangmanCanvas {
-    background-color: #23272b;
-    border-color: #444;
-}
-
-.dark-mode #wordDisplay span {
-    border-bottom: 2px solid #f1f1f1;
-    color: #f1f1f1;
-}
-
-.dark-mode #wrongLetters {
-    color: #ff7675;
-}
 body {
-    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.4;
+    -webkit-tap-highlight-color: transparent;
 }
-#hangmanCanvas {
-    display: block;
-    margin-left: auto;
-    margin-right: auto;
+
+/* Hela spelet får plats på en skärm; galgen tar det utrymme som blir över */
+.app {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1.6dvh, 20px);
+    width: 100%;
+    max-width: 560px;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 500px;
+    margin: 0 auto;
+    padding:
+        max(12px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
 }
-#keyboard button {
-    margin: 2px;
-    min-width: 36px;
-    min-height: 36px;
-    font-size: 1.2rem;
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
 }
-#wordDisplay span {
-    display: inline-block;
-    width: 32px;
-    border-bottom: 2px solid #333;
-    margin: 0 2px;
+
+h1 {
+    font-size: clamp(1.35rem, 4vw, 1.75rem);
+    letter-spacing: -0.02em;
+}
+
+button {
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+}
+
+.icon-btn {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 1.15rem;
+}
+
+.game {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: clamp(8px, 1.6dvh, 20px);
+    min-height: 0;
+}
+
+.stage {
+    position: relative;
+    flex: 1;
+    min-height: 140px;
+}
+
+.stage svg {
+    position: absolute;
+    inset: 34px 12px 10px;
+    width: calc(100% - 24px);
+    height: calc(100% - 44px);
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.attempts {
+    position: absolute;
+    top: 10px;
+    right: 16px;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.gallows {
+    stroke: var(--muted);
+}
+
+.gallows .rope {
+    stroke-width: 2.5;
+}
+
+.man [data-stage],
+.man .face,
+#mouthSad,
+.winner {
+    opacity: 0;
+}
+
+.man .visible,
+#mouthSad.visible {
+    opacity: 1;
+    animation: appear 0.35s ease;
+}
+
+.face {
+    stroke-width: 2;
+}
+
+.face .eye {
+    fill: var(--text);
+    stroke: none;
+}
+
+#mouthNeutral.hidden {
+    opacity: 0;
+}
+
+.mouth-sad {
+    stroke: var(--bad);
+}
+
+.mouth-happy {
+    stroke: var(--good);
+}
+
+#hangman.won .gallows,
+#hangman.won .man {
+    display: none;
+}
+
+#hangman.won .winner {
+    opacity: 1;
+    animation: appear 0.5s ease;
+}
+
+@keyframes appear {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.play {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(6px, 1.2dvh, 14px);
+}
+
+.word {
+    display: flex;
+    justify-content: center;
+    gap: clamp(4px, 1.5vw, 8px);
+}
+
+.word span {
+    flex: 0 1 38px;
+    min-width: 0;
+    height: 46px;
+    border-bottom: 3px solid var(--muted);
+    font-size: clamp(1.4rem, 6vw, 1.9rem);
+    font-weight: 700;
+    line-height: 44px;
     text-align: center;
-    font-weight: bold;
+    text-transform: uppercase;
 }
-#wordDisplay .correct {
-    color: green;
+
+.word .correct {
+    border-color: var(--good);
 }
-#wordDisplay .misplaced {
-    color: orange;
+
+.word .missed {
+    border-color: var(--bad);
+    color: var(--bad);
 }
-#wrongLetters {
+
+.wrong-letters {
+    min-height: 1.4em;
+    color: var(--muted);
+    text-align: center;
+}
+
+.wrong-letters strong {
+    color: var(--bad);
+    letter-spacing: 0.08em;
+}
+
+.controls {
+    position: relative;
+}
+
+.keyboard {
+    --columns: 8;
+    --gap: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--gap);
+}
+
+.key {
+    flex: 0 0 calc((100% - (var(--columns) - 1) * var(--gap)) / var(--columns));
+    height: clamp(40px, 6dvh, 50px);
+    border: 1px solid var(--border);
+    border-bottom-width: 3px;
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
     font-size: 1.1rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    transition: background-color 0.15s, transform 0.05s;
+}
+
+@media (hover: hover) {
+    .key:not(:disabled):hover {
+        border-color: var(--accent);
+    }
+}
+
+.key:not(:disabled):active {
+    transform: translateY(2px);
+}
+
+.key:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.key.correct {
+    border-color: var(--good);
+    background: var(--good-bg);
+    color: var(--good);
+    opacity: 1;
+}
+
+.key.wrong {
+    border-color: transparent;
+    background: var(--bad-bg);
+    color: var(--bad);
+    text-decoration: line-through;
+    opacity: 0.85;
+}
+
+/* Resultatkortet läggs över tangentbordet så att gubben och ordet syns */
+.result {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 16px;
+    text-align: center;
+    animation: rise 0.3s ease;
+}
+
+.result.won {
+    border-color: var(--good);
+}
+
+.result.lost {
+    border-color: var(--bad);
+}
+
+.result h2 {
+    font-size: 1.5rem;
+}
+
+.won h2 {
+    color: var(--good);
+}
+
+.lost h2 {
+    color: var(--bad);
+}
+
+.primary-btn {
+    margin-top: 6px;
+    padding: 10px 32px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 700;
+}
+
+.hint {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+@media (hover: none) {
+    .hint {
+        display: none;
+    }
+}
+
+@keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+
+@media (min-width: 440px) {
+    .keyboard {
+        --columns: 10;
+    }
+}
+
+/* Desktop, surfplatta på bredden och liggande mobil: två kolumner */
+@media (min-width: 860px), (orientation: landscape) and (max-height: 600px) {
+    .app {
+        max-width: 1040px;
+        min-height: 320px;
+    }
+
+    .game {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        grid-template-rows: minmax(0, 1fr);
+        align-items: center;
+        gap: clamp(16px, 3vw, 40px);
+    }
+
+    .stage {
+        height: 100%;
+        max-height: 540px;
+    }
+
+    .play {
+        gap: clamp(8px, 3dvh, 28px);
+    }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+    .keyboard {
+        --columns: 8;
+        --gap: 5px;
+    }
+
+    .key {
+        height: clamp(32px, 11dvh, 44px);
+    }
+
+    .word span {
+        height: 36px;
+        line-height: 34px;
+    }
+
+    .icon-btn {
+        width: 34px;
+        height: 34px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation: none !important;
+        transition: none !important;
+    }
 }

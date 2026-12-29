@@ -1,178 +1,106 @@
-// Tema: Ljust/mörkt läge
-document.addEventListener('DOMContentLoaded', function() {
-    const themeBtn = document.getElementById('themeToggleBtn');
-    const body = document.body;
-    // Kolla om användaren har ett sparat tema
-    if (localStorage.getItem('theme') === 'dark') {
-        body.classList.add('dark-mode');
-        themeBtn.textContent = '☀️ Ljust läge';
-    }
-    themeBtn.addEventListener('click', function() {
-        body.classList.toggle('dark-mode');
-        const dark = body.classList.contains('dark-mode');
-        themeBtn.textContent = dark ? '☀️ Ljust läge' : '🌙 Mörkt läge';
-        localStorage.setItem('theme', dark ? 'dark' : 'light');
-    });
-    // Starta spelet när DOM är klar
-    startGame();
-});
 const MAX_WRONG = 10;
+const ALPHABET = 'abcdefghijklmnopqrstuvwxyzåäö'.split('');
+
 let selectedWord = '';
 let guessedLetters = [];
 let wrongGuesses = 0;
 let gameActive = true;
 
+const hangman = document.getElementById('hangman');
+const wordDisplay = document.getElementById('wordDisplay');
+const keyboard = document.getElementById('keyboard');
+const result = document.getElementById('result');
+const restartBtn = document.getElementById('restartBtn');
+const themeBtn = document.getElementById('themeToggleBtn');
+const keys = {};
+
 function pickWord() {
     selectedWord = WORDS[Math.floor(Math.random() * WORDS.length)].toLowerCase();
 }
 
-function drawGallows(stage) {
-    const canvas = document.getElementById('hangmanCanvas');
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Om vinst: rita endast glad gubbe med armar uppåt och fötter på marken
-    if (typeof wrongGuesses !== 'undefined' && typeof gameActive !== 'undefined' && gameActive === false && selectedWord.split('').every(l => guessedLetters.includes(l))) {
-        // Huvud
-        ctx.beginPath(); ctx.arc(180, 90, 20, 0, Math.PI * 2); ctx.strokeStyle = '#333'; ctx.lineWidth = 4; ctx.stroke();
-        // Kropp
-        ctx.beginPath(); ctx.moveTo(180, 110); ctx.lineTo(180, 180); ctx.stroke();
-        // Vänster arm uppåt
-        ctx.beginPath(); ctx.moveTo(180, 120); ctx.lineTo(140, 70); ctx.stroke();
-        // Höger arm uppåt
-        ctx.beginPath(); ctx.moveTo(180, 120); ctx.lineTo(220, 70); ctx.stroke();
-        // Vänster ben
-        ctx.beginPath(); ctx.moveTo(180, 180); ctx.lineTo(160, 270); ctx.stroke();
-        // Höger ben
-        ctx.beginPath(); ctx.moveTo(180, 180); ctx.lineTo(200, 270); ctx.stroke();
-        // Vänster hand (ändpunkt vänster arm)
-        ctx.beginPath(); ctx.arc(140, 70, 7, 0, Math.PI * 2); ctx.stroke();
-        // Höger hand (ändpunkt höger arm)
-        ctx.beginPath(); ctx.arc(220, 70, 7, 0, Math.PI * 2); ctx.stroke();
-        // Vänster fot (ändpunkt vänster ben)
-        ctx.beginPath(); ctx.arc(160, 270, 7, 0, Math.PI * 2); ctx.stroke();
-        // Höger fot (ändpunkt höger ben)
-        ctx.beginPath(); ctx.arc(200, 270, 7, 0, Math.PI * 2); ctx.stroke();
-        // Vänster öga
-        ctx.beginPath(); ctx.arc(172, 85, 3, 0, Math.PI * 2); ctx.fillStyle = '#333'; ctx.fill();
-        // Höger öga
-        ctx.beginPath(); ctx.arc(188, 85, 3, 0, Math.PI * 2); ctx.fillStyle = '#333'; ctx.fill();
-        // Näsa
-        ctx.beginPath(); ctx.moveTo(180, 90); ctx.lineTo(180, 98); ctx.strokeStyle = '#333'; ctx.lineWidth = 2; ctx.stroke();
-        // Glad mun (uppflyttad till ansiktet, i nivå med de andra munnarna)
-        ctx.beginPath(); ctx.arc(180, 105, 8, Math.PI * 0.1, Math.PI * 0.9, false); ctx.strokeStyle = 'green'; ctx.lineWidth = 2; ctx.stroke();
-        ctx.strokeStyle = '#333'; ctx.lineWidth = 4; // återställ
-        return;
-    }
-    // Annars: rita galge och gubbe enligt felsteg
-    ctx.strokeStyle = '#333';
-    ctx.lineWidth = 4;
-    // Bas
-    ctx.beginPath(); ctx.moveTo(30, 270); ctx.lineTo(270, 270); ctx.stroke();
-    // Stolpe
-    ctx.beginPath(); ctx.moveTo(60, 270); ctx.lineTo(60, 40); ctx.stroke();
-    // Tvärslå
-    ctx.beginPath(); ctx.moveTo(60, 40); ctx.lineTo(180, 40); ctx.stroke();
-    // Rep
-    ctx.beginPath(); ctx.moveTo(180, 40); ctx.lineTo(180, 70); ctx.stroke();
+function isWordGuessed() {
+    return selectedWord.split('').every(l => guessedLetters.includes(l));
+}
 
-    if (stage > 0) { // Huvud
-        ctx.beginPath(); ctx.arc(180, 90, 20, 0, Math.PI * 2); ctx.stroke();
-    }
-    if (stage > 1) { // Kropp
-        ctx.beginPath(); ctx.moveTo(180, 110); ctx.lineTo(180, 180); ctx.stroke();
-    }
-    // Armar: nedåt om spelet pågår eller förlust, uppåt om vinst
-    if (stage > 2) {
-        // Vänster arm
-        ctx.beginPath(); ctx.moveTo(180, 130); ctx.lineTo(150, 160); ctx.stroke();
-    }
-    if (stage > 3) {
-        // Höger arm
-        ctx.beginPath(); ctx.moveTo(180, 130); ctx.lineTo(210, 160); ctx.stroke();
-    }
-    if (stage > 4) { // Vänster ben
-        ctx.beginPath(); ctx.moveTo(180, 180); ctx.lineTo(170, 230); ctx.stroke();
-    }
-    if (stage > 5) { // Höger ben
-        ctx.beginPath(); ctx.moveTo(180, 180); ctx.lineTo(190, 230); ctx.stroke();
-    }
-    // Händer: alltid i änden av armarna
-    if (stage > 6) {
-        // Vänster hand (ändpunkt vänster arm)
-        ctx.beginPath(); ctx.arc(150, 160, 7, 0, Math.PI * 2); ctx.stroke();
-    }
-    if (stage > 7) {
-        // Höger hand (ändpunkt höger arm)
-        ctx.beginPath(); ctx.arc(210, 160, 7, 0, Math.PI * 2); ctx.stroke();
-    }
-    // Fötter: alltid i änden av benen
-    if (stage > 8) {
-        // Vänster fot (ändpunkt vänster ben)
-        ctx.beginPath(); ctx.arc(170, 230, 7, 0, Math.PI * 2); ctx.stroke();
-    }
-    if (stage > 9) {
-        // Höger fot (ändpunkt höger ben)
-        ctx.beginPath(); ctx.arc(190, 230, 7, 0, Math.PI * 2); ctx.stroke();
-    }
-    // Rita ansikte om spelet är slut
-    if (typeof wrongGuesses !== 'undefined' && typeof gameActive !== 'undefined') {
-        if (wrongGuesses >= MAX_WRONG) {
-            // Ledsen gubbe (förlust)
-            // Vänster öga
-            ctx.beginPath(); ctx.arc(172, 85, 3, 0, Math.PI * 2); ctx.fillStyle = '#333'; ctx.fill();
-            // Höger öga
-            ctx.beginPath(); ctx.arc(188, 85, 3, 0, Math.PI * 2); ctx.fillStyle = '#333'; ctx.fill();
-            // Näsa
-            ctx.beginPath(); ctx.moveTo(180, 90); ctx.lineTo(180, 98); ctx.strokeStyle = '#333'; ctx.lineWidth = 2; ctx.stroke();
-            // Ledsen mun
-            ctx.beginPath(); ctx.arc(180, 105, 8, Math.PI * 0.1, Math.PI * 0.9, true); ctx.strokeStyle = 'red'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.strokeStyle = '#333'; ctx.lineWidth = 4; // återställ
-        } else if (stage > 0) {
-            // Neutral mun och ögon vid pågående spel
-            ctx.beginPath(); ctx.arc(172, 85, 3, 0, Math.PI * 2); ctx.fillStyle = '#333'; ctx.fill();
-            ctx.beginPath(); ctx.arc(188, 85, 3, 0, Math.PI * 2); ctx.fillStyle = '#333'; ctx.fill();
-            ctx.beginPath(); ctx.moveTo(180, 90); ctx.lineTo(180, 98); ctx.strokeStyle = '#333'; ctx.lineWidth = 2; ctx.stroke();
-            // Neutral mun
-            ctx.beginPath(); ctx.moveTo(172, 105); ctx.lineTo(188, 105); ctx.strokeStyle = '#333'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.strokeStyle = '#333'; ctx.lineWidth = 4;
-        }
-    }
+function drawGallows() {
+    const won = !gameActive && isWordGuessed();
+    const lost = wrongGuesses >= MAX_WRONG;
+
+    // Vid vinst visas en glad gubbe med armarna uppåt i stället för galgen
+    hangman.classList.toggle('won', won);
+    hangman.querySelectorAll('[data-stage]').forEach(part => {
+        part.classList.toggle('visible', wrongGuesses >= Number(part.dataset.stage));
+    });
+    document.getElementById('face').classList.toggle('visible', wrongGuesses > 0);
+    document.getElementById('mouthNeutral').classList.toggle('hidden', lost);
+    document.getElementById('mouthSad').classList.toggle('visible', lost);
+    document.getElementById('hangmanTitle').textContent = won
+        ? 'Glad gubbe'
+        : `Galge, ${wrongGuesses} av ${MAX_WRONG} delar ritade`;
 }
 
 function displayWord() {
-    const display = document.getElementById('wordDisplay');
-    display.innerHTML = '';
-    for (let i = 0; i < selectedWord.length; i++) {
-        let letter = selectedWord[i];
-        let span = document.createElement('span');
+    const lost = wrongGuesses >= MAX_WRONG;
+    wordDisplay.innerHTML = '';
+    const spoken = [];
+    for (const letter of selectedWord) {
+        const span = document.createElement('span');
+        span.setAttribute('aria-hidden', 'true');
         if (guessedLetters.includes(letter)) {
             span.textContent = letter;
             span.classList.add('correct');
-        } else {
-            span.textContent = '_';
+        } else if (lost) {
+            span.textContent = letter;
+            span.classList.add('missed');
         }
-        display.appendChild(span);
+        spoken.push(span.textContent || 'tom');
+        wordDisplay.appendChild(span);
     }
+    wordDisplay.setAttribute('aria-label', `Ordet: ${spoken.join(', ')}`);
 }
 
 function displayWrongLetters() {
     const wrong = guessedLetters.filter(l => !selectedWord.includes(l));
-    document.getElementById('wrongLetters').textContent = wrong.length > 0 ? 'Fel: ' + wrong.join(', ') : '';
+    const element = document.getElementById('wrongLetters');
+    element.textContent = '';
+    if (wrong.length > 0) {
+        const letters = document.createElement('strong');
+        letters.textContent = wrong.join(' ').toUpperCase();
+        element.append('Fel: ', letters);
+    }
+    document.getElementById('attempts').textContent =
+        `${MAX_WRONG - wrongGuesses} av ${MAX_WRONG} försök kvar`;
+}
+
+function createKeyboard() {
+    ALPHABET.forEach(letter => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = letter;
+        btn.addEventListener('click', () => guessLetter(letter));
+        keys[letter] = btn;
+        keyboard.appendChild(btn);
+    });
 }
 
 function updateKeyboard() {
-    const keyboard = document.getElementById('keyboard');
-    keyboard.innerHTML = '';
-    const alphabet = 'abcdefghijklmnopqrstuvwxyzåäö'.split('');
-    alphabet.forEach(letter => {
-        let btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn btn-outline-secondary m-1';
-        btn.textContent = letter.toUpperCase();
-        btn.disabled = guessedLetters.includes(letter) || !gameActive;
-        btn.onclick = () => guessLetter(letter);
-        keyboard.appendChild(btn);
+    ALPHABET.forEach(letter => {
+        const btn = keys[letter];
+        const guessed = guessedLetters.includes(letter);
+        const correct = guessed && selectedWord.includes(letter);
+        btn.className = 'key';
+        if (guessed) btn.classList.add(correct ? 'correct' : 'wrong');
+        btn.disabled = guessed || !gameActive;
+        const state = guessed ? (correct ? ', rätt' : ', fel') : '';
+        btn.setAttribute('aria-label', letter.toUpperCase() + state);
     });
+}
+
+function render() {
+    drawGallows();
+    displayWord();
+    displayWrongLetters();
+    updateKeyboard();
 }
 
 function guessLetter(letter) {
@@ -180,53 +108,93 @@ function guessLetter(letter) {
     guessedLetters.push(letter);
     if (!selectedWord.includes(letter)) {
         wrongGuesses++;
-        drawGallows(wrongGuesses);
     }
-    displayWord();
-    displayWrongLetters();
-    updateKeyboard();
     checkGameStatus();
 }
 
 function checkGameStatus() {
-    const message = document.getElementById('message');
-    if (wrongGuesses >= MAX_WRONG) {
-        message.textContent = `Du förlorade! Ordet var: ${selectedWord}`;
-        gameActive = false;
-        drawGallows(MAX_WRONG); // Rita alltid hela gubben och ansiktet
-        document.getElementById('restartBtn').classList.remove('d-none');
-    } else if (selectedWord.split('').every(l => guessedLetters.includes(l))) {
-        message.textContent = 'Grattis! Du vann!';
-        gameActive = false;
-        drawGallows(MAX_WRONG + 1); // Rita hela glada gubben oavsett antal fel
-        document.getElementById('restartBtn').classList.remove('d-none');
-    } else {
-        message.textContent = '';
-    }
+    const lost = wrongGuesses >= MAX_WRONG;
+    const won = !lost && isWordGuessed();
+    if (lost || won) gameActive = false;
+    render();
+    if (!gameActive) showResult(won);
 }
 
-document.getElementById('letterForm').addEventListener('submit', function(e) {
-    e.preventDefault();
-    const input = document.getElementById('letterInput');
-    let letter = input.value.toLowerCase();
-    if (letter && /^[a-zåäö]$/.test(letter)) {
-        guessLetter(letter);
-    }
-    input.value = '';
-});
-
-document.getElementById('restartBtn').addEventListener('click', startGame);
+function showResult(won) {
+    document.getElementById('resultTitle').textContent = won ? 'Grattis! Du vann!' : 'Du förlorade!';
+    document.getElementById('message').textContent = won
+        ? `Du klarade ”${selectedWord}” med ${wrongGuesses} fel.`
+        : `Ordet var: ${selectedWord}`;
+    result.classList.toggle('won', won);
+    result.classList.toggle('lost', !won);
+    keyboard.style.visibility = 'hidden';
+    result.hidden = false;
+    restartBtn.focus({ preventScroll: true });
+}
 
 function startGame() {
     pickWord();
     guessedLetters = [];
     wrongGuesses = 0;
     gameActive = true;
-    drawGallows(0);
-    displayWord();
-    displayWrongLetters();
-    updateKeyboard();
-    document.getElementById('message').textContent = '';
-    document.getElementById('restartBtn').classList.add('d-none');
+    result.hidden = true;
+    keyboard.style.visibility = '';
+    render();
 }
 
+// Fysiskt tangentbord: bokstäver gissar, Enter startar om när rundan är slut
+document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter') {
+        if (e.repeat) {
+            e.preventDefault(); // en nedhållen Enter ska inte hoppa över resultatet
+        } else if (!gameActive && !(e.target instanceof HTMLButtonElement)) {
+            startGame();
+        }
+        return;
+    }
+    const letter = e.key.toLowerCase();
+    if (ALPHABET.includes(letter)) {
+        guessLetter(letter);
+    }
+});
+
+restartBtn.addEventListener('click', startGame);
+
+// Tema: ljust/mörkt läge
+function updateThemeButton() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    themeBtn.textContent = dark ? '☀️' : '🌙';
+    themeBtn.title = dark ? 'Byt till ljust läge' : 'Byt till mörkt läge';
+    themeBtn.setAttribute('aria-label', themeBtn.title);
+}
+
+function savedTheme() {
+    try {
+        return localStorage.getItem('theme');
+    } catch (e) {
+        return null;
+    }
+}
+
+themeBtn.addEventListener('click', () => {
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    try {
+        localStorage.setItem('theme', theme);
+    } catch (e) {
+        // Lagring kan vara blockerad; temat gäller då bara tills sidan laddas om
+    }
+    updateThemeButton();
+});
+
+// Följ systemets tema tills användaren har valt själv
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+    if (savedTheme()) return;
+    document.documentElement.dataset.theme = e.matches ? 'dark' : 'light';
+    updateThemeButton();
+});
+
+updateThemeButton();
+createKeyboard();
+startGame();
