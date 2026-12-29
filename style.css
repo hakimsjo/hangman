@@ -11,6 +11,8 @@
     --good-bg: #dcefe2;
     --bad: #b0413e;
     --bad-bg: #f6e0de;
+    --gold: #c98a12;
+    --water: #3b86c4;
     --shadow: 0 1px 2px rgb(30 40 38 / 6%), 0 8px 28px rgb(30 40 38 / 7%);
 }
 
@@ -27,6 +29,8 @@
     --good-bg: #1e3b2b;
     --bad: #f09a95;
     --bad-bg: #412624;
+    --gold: #f0c365;
+    --water: #86c3ee;
     --shadow: 0 8px 28px rgb(0 0 0 / 30%);
 }
 
@@ -69,7 +73,9 @@ body {
 .topbar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     justify-content: space-between;
+    gap: 8px;
 }
 
 h1 {
@@ -95,16 +101,55 @@ button:focus-visible {
     box-shadow: var(--shadow);
 }
 
-.icon-btn {
-    display: grid;
-    place-items: center;
-    width: 42px;
-    height: 42px;
+.theme-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 100px;
+    height: 38px;
+    padding: 0 12px;
     border: 1px solid var(--border);
-    border-radius: 50%;
+    border-radius: 999px;
     background: var(--surface);
     color: var(--text);
-    font-size: 1.15rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+/* Egen rad på smala skärmar, annars mellan rubriken och temaknappen */
+.levels {
+    display: flex;
+    order: 1;
+    flex-basis: 100%;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+}
+
+.levels button {
+    flex: 1;
+    padding: 4px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.levels button[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+@media (min-width: 560px), (orientation: landscape) and (max-height: 600px) {
+    .levels {
+        order: 0;
+        flex-basis: auto;
+    }
 }
 
 .game {
@@ -145,34 +190,67 @@ button:focus-visible {
     stroke: var(--muted);
 }
 
-.gallows .rope {
+.rope {
+    stroke: var(--muted);
     stroke-width: 2.5;
 }
 
 .man [data-stage],
+.head .tuft,
 .man .face,
-#mouthSad,
+.dizzy,
 .winner {
     opacity: 0;
 }
 
 .man .visible,
-#mouthSad.visible {
+.head.visible .tuft,
+.man[data-mood="calm"] .mood-calm,
+.man[data-mood="worried"] .mood-worried,
+.man[data-mood="lost"] .mood-lost {
     opacity: 1;
     animation: appear 0.35s ease;
 }
 
-.face {
+.man[data-mood="lost"] .dizzy {
+    opacity: 1;
+    animation: twinkle 1.2s ease-in-out infinite alternate;
+}
+
+.face,
+.tuft,
+.dizzy {
     stroke-width: 2;
 }
 
-.face .eye {
+.face .dot {
     fill: var(--text);
     stroke: none;
 }
 
-#mouthNeutral.hidden {
-    opacity: 0;
+.bowtie,
+.party-hat,
+.pompom {
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    fill: var(--accent);
+}
+
+.sweat {
+    stroke: var(--water);
+    fill: var(--water);
+    stroke-width: 1;
+    animation: drip 1.6s ease-in infinite;
+}
+
+.tongue,
+.cheek {
+    fill: var(--bad);
+    stroke: none;
+}
+
+.cheek {
+    opacity: 0.45;
 }
 
 .mouth-sad {
@@ -181,10 +259,33 @@ button:focus-visible {
 
 .mouth-happy {
     stroke: var(--good);
+    fill: var(--good-bg);
 }
 
-#hangman.won .gallows,
-#hangman.won .man {
+.dizzy,
+.confetti .c1 {
+    stroke: var(--gold);
+}
+
+.confetti .c2 {
+    stroke: var(--accent);
+}
+
+.confetti .c3 {
+    stroke: var(--bad);
+}
+
+/* Rotationen utgår från repets fäste i galgen */
+.hang {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+}
+
+#hangman.swinging .hang {
+    animation: sway 3.2s ease-in-out infinite;
+}
+
+#hangman.won .hang {
     display: none;
 }
 
@@ -193,9 +294,82 @@ button:focus-visible {
     animation: appear 0.5s ease;
 }
 
+#hangman.won .jumper {
+    animation: hop 0.6s ease-out 3;
+}
+
+/* Armarna viftar runt axeln */
+.arm {
+    transform-box: fill-box;
+}
+
+.arm-left {
+    transform-origin: 100% 100%;
+}
+
+#hangman.won .arm-left {
+    animation: wave-left 0.6s ease-in-out infinite alternate;
+}
+
+.arm-right {
+    transform-origin: 0 100%;
+}
+
+#hangman.won .arm-right {
+    animation: wave-right 0.6s ease-in-out infinite alternate;
+}
+
+#hangman.won .confetti path {
+    animation: fall 1.8s ease-in both;
+}
+
+#hangman.won .confetti .c2 {
+    animation-delay: 0.25s;
+}
+
+#hangman.won .confetti .c3 {
+    animation-delay: 0.5s;
+}
+
 @keyframes appear {
     from { opacity: 0; }
     to { opacity: 1; }
+}
+
+@keyframes sway {
+    0%, 100% { transform: rotate(-2deg); }
+    50% { transform: rotate(2deg); }
+}
+
+@keyframes drip {
+    0% { opacity: 0; transform: translateY(-3px); }
+    25% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(12px); }
+}
+
+@keyframes twinkle {
+    from { opacity: 0.25; }
+    to { opacity: 1; }
+}
+
+@keyframes hop {
+    0%, 100% { transform: none; }
+    45% { transform: translateY(-16px); }
+}
+
+@keyframes wave-left {
+    to { transform: rotate(-12deg); }
+}
+
+@keyframes wave-right {
+    to { transform: rotate(12deg); }
+}
+
+@keyframes fall {
+    0% { opacity: 0; transform: translateY(-40px); }
+    15% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(80px); }
 }
 
 .play {
@@ -405,9 +579,8 @@ button:focus-visible {
         line-height: 34px;
     }
 
-    .icon-btn {
-        width: 34px;
-        height: 34px;
+    .theme-btn {
+        height: 32px;
     }
 }
 
